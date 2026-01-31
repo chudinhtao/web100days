@@ -16,11 +16,16 @@ app.use("/api/activities", activityRoutes);
 app.get("/api/health", (req, res) => {
   res.json({ status: "OK" });
 });
+	console.log('production')
+
 if (process.env.NODE_ENV === "production") {
+	console.log('production1')
   app.use(express.static(path.join(__dirname, "../frontend/dist")));
 
-  app.get("*", (req, res) => {
-    res.sendFile(path.join(__dirname, "../frontend/dist/index.html"));
+  app.use((req, res) => {
+    res.sendFile(
+      path.join(__dirname, "../frontend/dist/index.html")
+    );
   });
 }
 connectDB().then(()=>{

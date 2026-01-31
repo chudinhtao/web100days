@@ -17,7 +17,7 @@ export default function AppRouter() {
         <Route path="/register" element={<Register />} />
 <Route path="/user" element={<UserDashboard />} />
 <Route path="/admin" element={<AdminDashboard />}>
-  <Route path="activities" element={<AdminActivityPage />} />
+  <Route index element={<AdminActivityPage />} />
 </Route>
         <Route path="*" element={<NotFound />} />
       </Routes>
