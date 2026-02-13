@@ -1,5 +1,5 @@
 import api from "../lib/axios";
-import type { Activity } from "../pages/types/Activity";
+import type { PlayItem } from "../pages/guest/types/PlayItem";
 
 export type AuthPayload = {
 	userName?:string;
@@ -14,8 +14,12 @@ export const loginApi = (data: AuthPayload) => {
 export const registerApi = (data: AuthPayload) => {
   return api.post("/users/register", data);
 };
-export const getAllActivities = async (): Promise<Activity[]> => {
+export const getAllActivities = async (): Promise<PlayItem[]> => {
   const res = await api.get("/activities");
+  return res.data.data;
+};
+export const getAllActivityById = async (id:string): Promise<PlayItem> => {
+  const res = await api.get("/activities/"+id);
   return res.data.data;
 };
 export const deleteActivity = async (id: string) => {
@@ -23,13 +27,18 @@ export const deleteActivity = async (id: string) => {
 };
 
 
-export const createActivity = async (data: Activity) => {
-  const res = await api.post("/activities", data);
+export const createActivity = async (data: FormData) => {
+	console.log(data.getAll)
+  const res = await api.post("/activities", data,{  headers: {
+      "Content-Type": "multipart/form-data",
+    }});
   return res.data;
 };
 
-export const updateActivity = async (id: string, data: Activity) => {
-  const res = await api.put(`/activities/${id}`, data);
+export const updateActivity = async (id: string, data: FormData) => {
+  const res = await api.put(`/activities/${id}`, data,{  headers: {
+      "Content-Type": "multipart/form-data",
+    }});
   return res.data;
 };
 

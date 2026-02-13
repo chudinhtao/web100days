@@ -5,10 +5,66 @@ import Activity from "../models/Activity.js";
  */
 export const createActivity = async (req, res) => {
   try {
-    const activity = await Activity.create(req.body);
-    res.json({ success: true, data: activity });
+    // Đảm bảo body luôn tồn tại
+    const body = req.body || {};
+
+    // =========================
+    // 1️⃣ Xử lý ảnh từ multer
+    // =========================
+    const files = req.files || [];
+
+    const imageArray = files.map(file => file.path);
+
+    // =========================
+    // 2️⃣ Parse tags nếu có
+    // =========================
+    let tags = [];
+
+    if (body["tags"]) {
+      tags = Array.isArray(body["tags"])
+        ? body["tags"]
+        : [body["tags"]];
+    }
+
+    // =========================
+    // 3️⃣ Parse JSON fields nếu có
+    // =========================
+    let footballDetails = undefined;
+    let billiardsDetails = undefined;
+
+    if (body.footballDetails) {
+      footballDetails = JSON.parse(body.footballDetails);
+    }
+
+    if (body.billiardsDetails) {
+      billiardsDetails = JSON.parse(body.billiardsDetails);
+    }
+
+    // =========================
+    // 4️⃣ Create activity
+    // =========================
+    const activity = await Activity.create({
+      title: body.title,
+      content: body.content,
+      type: body.type,
+      location: body.location,
+      activityDate: body.activityDate,
+      tags,
+      images: imageArray,
+      footballDetails,
+      billiardsDetails
+    });
+
+    res.status(201).json({
+      success: true,
+      data: activity
+    });
+
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    res.status(500).json({
+      success: false,
+      message: err.message
+    });
   }
 };
 
@@ -23,7 +79,27 @@ export const  getActivities = async (req, res) => {
     res.status(500).json({ success: false, message: err.message });
   }
 };
+/**
+ * GET BY ID
+ */
+export const getActivityById = async (req, res) => {
+  try {
+    const { id } = req.params;
 
+    // Tìm bài viết theo ID
+    const activity = await Activity.findById(id);
+
+    // Xử lý trường hợp truyền ID linh tinh hoặc bài viết đã bị xóa
+    if (!activity) {
+      return res.status(404).json({ success: false, message: "Not found" });
+    }
+
+    res.json({ success: true, data: activity });
+  } catch (err) {
+    // Nếu truyền ID không đúng format của MongoDB (24 ký tự hex) nó sẽ nhảy vào lỗi này
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
 /**
  * UPDATE
  * Rule:
@@ -33,24 +109,92 @@ export const  getActivities = async (req, res) => {
 export const updateActivity = async (req, res) => {
   try {
     const { id } = req.params;
-    const { userId, role } = req.body;
 
     const activity = await Activity.findById(id);
     if (!activity) {
-      return res.json({ success: false, message: "Not found" });
+      return res.status(404).json({
+        success: false,
+        message: "Not found",
+      });
     }
 
-    if (role !== "admin" && activity.authorId !== userId) {
-      return res.json({ success: false, message: "No permission" });
+    // =========================
+    // 1️⃣ Xử lý ảnh cũ
+    // =========================
+
+    let existingImages = [];
+
+
+if (req.body["existingImages"]) {
+  existingImages = Array.isArray(req.body["existingImages"])
+    ? req.body["existingImages"]
+    : [req.body["existingImages"]];
+}
+
+// Nếu không có ảnh nào được gửi lại -> coi như user xoá hết
+if (!req.body["existingImages"]) {
+  existingImages = [];
+}
+console.log(existingImages);
+activity.images = activity.images.filter(img =>
+  existingImages.includes(img)
+);
+
+
+    // =========================
+    // 2️⃣ Thêm ảnh mới
+    // =========================
+
+    const files = req.files || [];
+
+    const newImages = files.map(file => (
+   file.path
+     
+    ));
+
+    activity.images = [...activity.images, ...newImages];
+
+    // =========================
+    // 3️⃣ Parse JSON fields
+    // =========================
+
+    if (req.body.footballDetails) {
+      activity.footballDetails = JSON.parse(req.body.footballDetails);
     }
 
-    const updated = await Activity.findByIdAndUpdate(id, req.body, {
-      new: true,
+    if (req.body.billiardsDetails) {
+      activity.billiardsDetails = JSON.parse(req.body.billiardsDetails);
+    }
+
+    // =========================
+    // 4️⃣ Update text fields
+    // =========================
+
+    activity.title = req.body.title;
+    activity.content = req.body.content;
+    activity.type = req.body.type;
+    activity.location = req.body.location;
+    activity.activityDate = req.body.activityDate;
+
+    // tags
+    if (req.body["tags"]) {
+      activity.tags = Array.isArray(req.body["tags"])
+        ? req.body["tags"]
+        : [req.body["tags"]];
+    }
+
+    const updated = await activity.save();
+
+    res.json({
+      success: true,
+      data: updated,
     });
 
-    res.json({ success: true, data: updated });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    res.status(500).json({
+      success: false,
+      message: err.message,
+    });
   }
 };
 
@@ -60,17 +204,11 @@ export const updateActivity = async (req, res) => {
 export const deleteActivity = async (req, res) => {
   try {
     const { id } = req.params;
-    const { userId, role } = req.body;
 
     const activity = await Activity.findById(id);
     if (!activity) {
       return res.json({ success: false, message: "Not found" });
     }
-
-    if (role !== "admin" && activity.authorId !== userId) {
-      return res.json({ success: false, message: "No permission" });
-    }
-
     await Activity.findByIdAndDelete(id);
 
     res.json({ success: true });
